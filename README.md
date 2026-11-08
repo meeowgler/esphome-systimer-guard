@@ -5,7 +5,7 @@ An ESPHome external component that works around the ESP32-C6 SYSTIMER fault desc
 the counter behind `esp_timer` (SYSTIMER counter 0) suddenly loses minutes to hours, and its
 snapshot handshake can wedge.
 
-**Status: experimental.** It has corrected 21 real events on 3 boards so far (see [Results](#results)).
+**Status: experimental.** It has corrected 25 real events on 3 boards so far (see [Results](#results)).
 Use it only if your C6 boards show the symptoms below, and please report how it behaves.
 
 ## Related work
@@ -78,9 +78,16 @@ never be larger than the counter's own value.
   cleared and the canary absent. The fifth, 1.049 s, cleared only bit 24: the first raw capture
   of an event below bit 26. Counter 1 lost 66 ms, 123 ms and 46 ms, and the RTC check named
   all three correctly (the RTC timer measured 66.7, 124.0 and 46.6 ms between the two checks).
-- **To 5 November 2026:** 21 real events on counter 0 on 3 of 12 boards since the guard went on
-  all of them on 25 October, all corrected; 18 were on the worst board. Counter 1 lost time
-  five times, all on the worst board. No stalls and no snapshot recoveries.
+- **6 and 7 November 2026, worst board.** Counter 0 lost 1577.058 s and 880.804 s (bits 26 to 35
+  all cleared), 553.648 s (only bits 28 and 33 cleared; 27, 29, 32 and 34 stayed set) and
+  158913.790 s, 44.1 hours, with bits 36 to 51 all cleared. That last one is the first canary
+  capture in the upper group: the canary would have set bits 37, 39, 40, 42, 45, 47, 48 and 50
+  there, and they came back zero. Counter 1 lost 160 ms, 35 ms, 3 ms and 160 ms.
+- **Counter 1 confirmed independently.** On 8 November danjurgens reported a 35 ms counter 1
+  loss on his testbed, caught by a GPTimer witness on the crystal while counter 0 stayed in step.
+- **To 7 November 2026:** 25 real events on counter 0 on 3 of 12 boards since the guard went on
+  all of them on 25 October, all corrected; 22 were on the worst board. Counter 1 lost time
+  nine times, all on the worst board. No stalls and no snapshot recoveries.
 
   The raw captures (counter values in 16 MHz ticks):
 
@@ -98,6 +105,14 @@ never be larger than the counter's own value.
   lost 2378.170 s; u0 0x00048def1cb02 -> 0x0004002f20943; u1 0x00048dec324aa -> 0x00048dec36317; load 0x5a5a5a5a5a5a5
   tick counter lost 0.046 s; u0 0x0004f9b79c5d2 -> 0x0004f9b852688; u1 0x0004f9b4b1fca -> 0x0004f9b4b5e1f; rtc 46.6 ms
   lost 1.049 s;    u0 0x00069d943d2b4 -> 0x00069d844111f; u1 0x00069d90a0b16 -> 0x00069d90a49ab; load 0x5a5a5a5a5a5a5
+  lost 1577.058 s; u0 0x00115e3c7d90e -> 0x0011003c8178e; u1 0x00115e38e1397 -> 0x00115e38e5217; load 0x5a5a5a5a5a5a5
+  lost 553.648 s;  u0 0x0014738a132f3 -> 0x0014528a1711f; u1 0x0014738676dc8 -> 0x001473867ac2a; load 0x5a5a5a5a5a5a5
+  tick counter lost 0.160 s; u0 0x001702ce0bd6c -> 0x001702d0803b6; u1 0x001702ca6f517 -> 0x001702ca733ea; rtc 160.6 ms
+  tick counter lost 0.035 s; u0 0x00171b26929e9 -> 0x00171b271e0c3; u1 0x00171b2085a97 -> 0x00171b2089916; rtc 35.7 ms
+  lost 880.804 s;  u0 0x001b34892d2e8 -> 0x001b00093115d; u1 0x001b348298c20 -> 0x001b34829ca97; load 0x5a5a5a5a5a5a5
+  tick counter lost 0.003 s; u0 0x00220b3c11f7b -> 0x00220b3c1fdfa; u1 0x00220b357da17 -> 0x00220b3581896; rtc 3.6 ms
+  lost 158913.790 s; u0 0x0025f9f9bda5d -> 0x0000f9f9c18dc; u1 0x0025f9f31f597 -> 0x0025f9f323417; load 0x5a5a5a5a5a5a5
+  tick counter lost 0.160 s; u0 0x002a34f50ea67 -> 0x002a34f7857b2; u1 0x002a34ee70696 -> 0x002a34ee7456b; rtc 161.8 ms
   ```
 - Simulated 600 s jumps (see [Testing it](#testing-it)) are corrected to the millisecond.
 - A simulated wedged handshake (`simulate_wedge()`) ends in an abort about a second later, and
