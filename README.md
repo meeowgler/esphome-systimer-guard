@@ -5,7 +5,7 @@ An ESPHome external component that works around the ESP32-C6 SYSTIMER fault desc
 the counter behind `esp_timer` (SYSTIMER counter 0) suddenly loses minutes to hours, and its
 snapshot handshake can wedge.
 
-**Status: experimental.** It has corrected 25 real events on 3 boards so far (see [Results](#results)).
+**Status: experimental.** It has corrected 34 real events on 3 boards so far (see [Results](#results)).
 Use it only if your C6 boards show the symptoms below, and please report how it behaves.
 
 ## Related work
@@ -85,9 +85,19 @@ never be larger than the counter's own value.
   there, and they came back zero. Counter 1 lost 160 ms, 35 ms, 3 ms and 160 ms.
 - **Counter 1 confirmed independently.** On 8 November danjurgens reported a 35 ms counter 1
   loss on his testbed, caught by a GPTimer witness on the crystal while counter 0 stayed in step.
-- **To 7 November 2026:** 25 real events on counter 0 on 3 of 12 boards since the guard went on
-  all of them on 25 October, all corrected; 22 were on the worst board. Counter 1 lost time
-  nine times, all on the worst board. No stalls and no snapshot recoveries.
+- **8 to 11 November 2026, worst board.** Counter 0 lost time 8 more times. Seven were captured:
+  five whole clears of bits 26 to 35, one of bit 26 alone (4.194 s) and a second of bit 24 alone
+  (1.049 s). Counter 1 lost time 10 more times, from 33 to 256 ms.
+- **Wi-Fi transmit power is the trigger on our worst board.** On the upstream issue caiobrm
+  found that affected C6FH4 boards fail within minutes at 21 dBm and stay clean at 15 dBm. At
+  the default 20 dBm our worst board lost time 33 times in 6.2 days (16 on counter 0, 17 on
+  counter 1). Set to 15 dBm (`output_power: 15dB` under `wifi:`) on 11 November, with nothing
+  else changed, it ran 74 hours with none, where about 16 were due. Bluetooth reception didn't
+  change.
+- **To 14 November 2026:** 34 real events on counter 0 on 3 of 12 boards since the guard went on
+  all of them on 25 October, all corrected; 30 were on the worst board. Counter 1 lost time 19
+  times, all on the worst board. None since its transmit power was lowered. No stalls and no
+  snapshot recoveries.
 
   The raw captures (counter values in 16 MHz ticks):
 
@@ -174,6 +184,9 @@ Each check takes a few microseconds; on a busy Bluetooth proxy the main loop tim
   faster than any poll can act (an interrupt watchdog reset). `power_save_mode: NONE` avoids
   that form (the driver does apply it alongside Bluetooth), but not the fault itself: a board with
   it set still lost 1166 s (see [Results](#results)).
+- **Try lower Wi-Fi transmit power first.** On our worst board `output_power: 15dB` stopped the
+  fault altogether (see [Results](#results)). Keep the guard as well, for anything that still
+  gets through.
 - It works around the symptom; it does not fix the cause. A wedged handshake still costs a
   restart if re-requesting the snapshot does not clear it.
 - `esp_timer_private_advance()` is an ESP-IDF private API. Check that the component still
