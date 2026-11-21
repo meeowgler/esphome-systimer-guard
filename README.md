@@ -89,11 +89,11 @@ never be larger than the counter's own value.
   five whole clears of bits 26 to 35, one of bit 26 alone (4.194 s) and a second of bit 24 alone
   (1.049 s). Counter 1 lost time 10 more times, from 33 to 256 ms.
 - **Wi-Fi transmit power is the trigger on our worst board.** On the upstream issue caiobrm
-  found that affected C6FH4 boards fail within minutes at 21 dBm and stay clean at 15 dBm. At
-  the default 20 dBm our worst board lost time 33 times in 6.2 days (16 on counter 0, 17 on
-  counter 1). Set to 15 dBm (`output_power: 15dB` under `wifi:`) on 11 November, with nothing
-  else changed, it ran 74 hours with none, where about 16 were due. Bluetooth reception didn't
-  change.
+  found that affected C6FH4 boards fail within minutes at the default 20 dBm (runs first
+  reported as 21 dBm were capped at 20 by the driver) and stay clean at 15 dBm. At 20 dBm our
+  worst board lost time 33 times in 6.2 days (16 on counter 0, 17 on counter 1). Set to 15 dBm
+  (`output_power: 15dB` under `wifi:`) on 11 November, with nothing else changed, it ran 74
+  hours with none, where about 16 were due. Bluetooth reception didn't change.
 - **To 14 November 2026:** 34 real events on counter 0 on 3 of 12 boards since the guard went on
   all of them on 25 October, all corrected; 30 were on the worst board. Counter 1 lost time 19
   times, all on the worst board. None since its transmit power was lowered. No stalls and no
