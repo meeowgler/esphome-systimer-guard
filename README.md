@@ -98,6 +98,11 @@ never be larger than the counter's own value.
   all of them on 25 October, all corrected; 30 were on the worst board. Counter 1 lost time 19
   times, all on the worst board. None since its transmit power was lowered. No stalls and no
   snapshot recoveries.
+- **To 21 November 2026, all 12 boards at 15 dBm.** The worst board ran 10 days at 15 dBm with
+  no events on either counter, where about 50 were due at its old rate. The other 11 boards
+  moved to 15 dBm on 15 November and had none in 6 days, though they were rarely hit at 20 dBm
+  either (one event between them from 5 to 15 November). Devices heard across the fleet went
+  down about 2%. The canary test ended on 17 November; the canary never showed up in counter 0.
 
   The raw captures (counter values in 16 MHz ticks):
 
@@ -185,7 +190,7 @@ Each check takes a few microseconds; on a busy Bluetooth proxy the main loop tim
   that form (the driver does apply it alongside Bluetooth), but not the fault itself: a board with
   it set still lost 1166 s (see [Results](#results)).
 - **Try lower Wi-Fi transmit power first.** On our worst board `output_power: 15dB` stopped the
-  fault altogether (see [Results](#results)). Keep the guard as well, for anything that still
+  fault altogether, and all 12 of our boards now run at 15 dBm (see [Results](#results)). Keep the guard as well, for anything that still
   gets through.
 - It works around the symptom; it does not fix the cause. A wedged handshake still costs a
   restart if re-requesting the snapshot does not clear it.
