@@ -158,6 +158,9 @@ the `esp_timer` alarm, so timers that fell due in the meantime run at once.
 - Both counters are read with interrupts off. A slow read can only make `esp_timer` look
   ahead, never behind, so delays cannot cause a false correction. A clock that is ahead is
   never touched.
+- A step is acted on only if a second reading, taken at once, shows it too. A single bad snapshot
+  of a healthy counter is ignored.
+- Losses smaller than the threshold are not corrected one by one; they add up until they pass it.
 - A counter that stops, rather than jumps back, is stepped forward until it runs again;
   corrections less than a second apart count as one event.
 - If counter 1 itself loses time, the guard re-learns the offset and counts it as a "tick
@@ -192,6 +195,9 @@ Each check takes a few microseconds; on a busy Bluetooth proxy the main loop tim
 - **Try lower Wi-Fi transmit power first.** On our worst board `output_power: 15dB` stopped the
   fault altogether, and all 12 of our boards now run at 15 dBm (see [Results](#results)). Keep the guard as well, for anything that still
   gets through.
+- **A large loss on counter 1 still resets the board.** The FreeRTOS tick stops until counter 1 has
+  caught up, and the guard's task waits for that tick. If the loss is longer than the interrupt
+  watchdog timeout (300 ms by default), the watchdog fires first.
 - It works around the symptom; it does not fix the cause. A wedged handshake still costs a
   restart if re-requesting the snapshot does not clear it.
 - `esp_timer_private_advance()` is an ESP-IDF private API. Check that the component still

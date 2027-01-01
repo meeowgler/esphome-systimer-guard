@@ -35,6 +35,9 @@ static const uint32_t WEDGE_ABORT_CHECKS = 1000;
 // Pattern Espressif asked affected boards to keep in counter 0's load registers. A fault that
 // spuriously loads part of the counter would then copy this pattern in instead of zeros.
 static const uint64_t LOAD_CANARY = (0x5A5A5ULL << 32) | 0xA5A5A5A5ULL;
+// How far a normal reading may fall below the learned offset (read delays, rounding after a correction).
+// Anything between this and the threshold is time lost: it is left to add up until it is corrected.
+static const int64_t READ_NOISE_US = 100;
 // SYSTIMER counters are 52 bits wide.
 static const uint64_t COUNTER_MASK = (1ULL << 52) - 1;
 
@@ -106,7 +109,7 @@ void SystimerGuard::write_canary_() {
 }
 
 void SystimerGuard::setup() {
-  // A one-shot esp_timer started right after a correction re-arms the esp_timer alarm, so
+  // A one-shot esp_timer started right before a correction re-arms the esp_timer alarm, so
   // timers that fell due while the clock was behind run at once.
   esp_timer_create_args_t args{};
   args.callback = kick_cb;
@@ -161,6 +164,16 @@ void SystimerGuard::run_() {
       continue;
     }
     failed_checks = 0;
+    // Act on a step only if a second reading shows it too. A real loss stays in the counter; one bad
+    // snapshot of a healthy counter does not, and correcting for it would put esp_timer ahead for good.
+    if (base != INT64_MAX && (tick_us < prev_tick_us || std::llabs(offset - base) > threshold)) {
+      int64_t confirm_offset;
+      uint64_t confirm_tick_us, confirm_tick_ticks, confirm_timer_ticks;
+      if (read_offset(&confirm_offset, &confirm_tick_us, &confirm_tick_ticks, &confirm_timer_ticks) ==
+              ReadResult::FAILED ||
+          std::llabs(confirm_offset - offset) > threshold)
+        continue;
+    }
     uint64_t rtc_cycles = rtc_time_get();
     if (read == ReadResult::RECOVERED)
       this->snapshot_recoveries_.fetch_add(1, std::memory_order_relaxed);
@@ -175,7 +188,7 @@ void SystimerGuard::run_() {
       continue;
     }
     prev_tick_us = tick_us;
-    if (base == INT64_MAX || (offset < base && base - offset <= threshold)) {
+    if (base == INT64_MAX || (offset < base && base - offset <= READ_NOISE_US)) {
       base = offset;  // first reading, or a slightly better one
     } else if (base - offset > threshold) {
       // esp_timer lost time (jumped back or stopped): step it forward by exactly that much.
@@ -186,9 +199,11 @@ void SystimerGuard::run_() {
       if (new_event)
         this->record_capture_(EventKind::LOST, lost, prev_timer_ticks, timer_ticks, prev_tick_ticks, tick_ticks,
                               int64_t(rtc_time_slowclk_to_us(rtc_cycles - prev_rtc_cycles, slowclk_cal)));
+      // Start the kick timer while the clock is still behind, so that it sorts before every pending timer:
+      // esp_timer re-arms its alarm only for the first timer in the list.
+      esp_timer_start_once(this->kick_timer_, 1);
       esp_timer_private_advance(lost);
       this->write_canary_();
-      esp_timer_start_once(this->kick_timer_, 1);
       uint32_t lost_ms = uint32_t(lost / 1000);
       if (new_event) {
         this->last_jump_ms_.store(lost_ms, std::memory_order_relaxed);
